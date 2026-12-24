@@ -459,6 +459,8 @@ const files={
   心:'assets/sprites/heart.png', 刃:'assets/sprites/blade.png', 盾:'assets/sprites/shield.png',
   钱:'assets/sprites/coin.png', 暖:'assets/sprites/lamp.png'
 };
+// 网页版只请求随包发出的原图，离线版仍可自动发现后来补入的 PNG。
+const bundled=new Set(Object.values(files));
 // 样板新物件只在对应 PNG 缺失或尚未解码时合成，不写回素材。
 const additions={梆:'clapper',闸:'water_gate',水:'key_water',鬼:'drowned',船:'boatman',
   渔:'fishwife',碑:'stele',牌:'watch_token',油:'lamp_oil'};
@@ -479,7 +481,8 @@ const portraits={
 };
 const painted=new Set([...Object.keys(portraits),...'丹钟蛇汤幼母独双魇蚀']);
 for(const key of painted)sprites[key]=true;
-for(const [key,base] of Object.entries({字:'书',姓:'符',愿:'牌',契:'书',声:'暖',砂:'钱'})){
+const errandArt={字:'书',姓:'符',愿:'牌',契:'书',声:'暖',砂:'钱'};
+for(const [key,base] of Object.entries(errandArt)){
   files[key]=files[base];sprites[key]=true;
 }
 function temporary(k,cls){
@@ -507,6 +510,7 @@ function temporary(k,cls){
     c.clearRect(0,0,100,100);
     const base=(key,x,y,w,h,filter='none')=>{
       const img=images[key];
+      if(!img)return;
       if(!img.complete){img.addEventListener('load',draw,{once:true});return;}
       if(img.naturalWidth){c.filter=filter;c.drawImage(img,x,y,w,h);c.filter='none';}
     };
@@ -704,22 +708,25 @@ for(const [k,[file]] of Object.entries(substitutes)){
 const textureFiles={
   wall:'assets/tile-wall.png', wallTop:'assets/tile-wall-top.png', floor:'assets/tile-floor.png'
 };
-function preload(paths){
+function preload(paths,allowed){
   const images={};
   for(const [key,src] of Object.entries(paths)){
+    if(allowed&&!allowed.has(src))continue;
     const img=new Image();
     img.src=src;
     images[key]=img;
   }
   return images;
 }
-const textures=preload(textureFiles), images=preload(files);
+const hosted=/^https?:$/.test(window.location?.protocol);
+const textures=preload(textureFiles), images=preload(files,hosted?bundled:null);
 const groundReady=Promise.all(Object.values(textures).map(img=>new Promise(resolve=>{
   if(img.complete)resolve();
   else img.onload=img.onerror=()=>resolve();
 })));
 function ready(fn){return groundReady.then(()=>fn());}
 function pixel(key,cls){
+  if(errandArt[key])return pixel(errandArt[key],cls);
   if(painted.has(key))return temporary(key,cls);
   if(substitutes[key])return spriteNode(substitutes[key][1],cls+' substitute');
   if(additions[key]||key==='路'||key==='渡')return temporary(key,cls);

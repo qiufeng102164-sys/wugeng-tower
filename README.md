@@ -1,8 +1,10 @@
 # 五更塔 · 留人到五更
 
-**[下载游戏 ZIP](https://github.com/qiufeng102164-sys/wugeng-tower/archive/refs/heads/main.zip)**
+**[直接玩五更塔](https://qiufeng102164-sys.github.io/wugeng-tower/)**　·　**[下载游戏 ZIP](https://github.com/qiufeng102164-sys/wugeng-tower/archive/refs/heads/main.zip)**
 
-下载后解压整个文件夹，用 Chrome 或 Edge 打开其中的 **五更塔.html**。无需安装或启动服务器。请把同目录的脚本、样式和 assets 文件夹放在一起。游戏离线运行，进度只存本机。
+手机或电脑点上方链接直接开始，无需登录。点格子走路，点怪物看战损，再决定是否战斗。网页会在当前浏览器自动保存进度，请用同一浏览器、同一网址续玩。清除网站数据会清掉存档。换设备、换浏览器、离线版和网页版之间不会自动同步。
+
+想离线玩，下载后解压整个文件夹，用 Chrome 或 Edge 打开其中的 **五更塔.html**。无需安装或启动服务器。请把同目录的脚本、样式和 assets 文件夹放在一起。游戏离线运行，进度只存本机。
 
 如果你已经在其他文件夹玩过，建议先手动存档，备份原游戏文件，再把新版放回原路径，继续使用原浏览器。换到新路径后，浏览器可能会把它当作另一份游戏。
 
