@@ -51,6 +51,64 @@ globalThis.TowerFX=(()=>{
     }
     reduced.addEventListener('change',motion);motion();
     function cell(p){return cells[p%area];}
+    // 同一副身架在格子间复用。手、脚、灯的轴心由原图确定，脚下影子不随抬脚离地。
+    const traveler=node('traveler'),body=node('hero-piece'),shade=node('entity-shadow'),face=node('watch-facing');
+    const part=name=>{
+      const el=node('watch-part '+name);
+      el.append(Art.sprite('人'));
+      return el;
+    };
+    const left=part('boot-l'),right=part('boot-r'),lamp=part('watch-lamp'),baton=part('watch-baton');
+    face.append(left,right,part('watch-coat'),lamp,baton);
+    body.append(face);
+    traveler.append(node('player-aura'),shade,body);
+    const gait=new Set();
+    let offset=[0,0],foot=1;
+    const quickStep=90;
+    const stepMs=()=>simple()?quickStep:window.innerWidth<=780?160:125;
+    function pose(el,frames,ms,cleanup,delay=0){
+      const cancel=animate(el,frames,ms,delay,()=>{gait.delete(cancel);cleanup?.();});
+      gait.add(cancel);
+    }
+    // 改道时取消尚未演完的交锋。掉落与结算数字独立保留。
+    function combatFx(el,frames,ms,delay){
+      const cancel=transient(el,frames,ms,delay,()=>gait.delete(cancel));
+      gait.add(cancel);
+    }
+    function depart(from,p,walkDelay){
+      if(from===p)return;
+      // 连捡宽限以原来的步速为准，只扣除已经走完的自动步额外耗时。
+      if(walkDelay)lastPick+=walkDelay-quickStep;
+      offset=[0,0];
+      // 连点改道时从正在显示的位置接上，不能先跳到上一格的终点。
+      if(gait.size&&around[from].includes(p)){
+        const r=traveler.getBoundingClientRect(),q=cell(from).getBoundingClientRect();
+        const dx=(r.left-q.left)/q.width,dy=(r.top-q.top)/q.height;
+        if(Math.hypot(dx,dy)<1.45)offset=[dx,dy];
+      }
+      for(const cancel of [...gait])cancel();
+      const dx=xy(p)[0]-xy(from)[0];
+      if(dx)traveler.classList.toggle('facing-left',dx<0);
+    }
+    const shift=(x,y)=>'translate3d('+100*x+'%,'+100*y+'%,0)';
+    function walk(from,p){
+      const [a,b]=xy(from),[x,y]=xy(p),dx=a-x+offset[0],dy=b-y+offset[1];
+      const ms=stepMs(),side=foot=-foot;
+      pose(traveler,[
+        {transform:shift(dx,dy)},{transform:shift(dx*.55,dy*.55),offset:.44},
+        {transform:shift(dx*.08,dy*.08),offset:.86},{transform:'none'}
+      ],ms);
+      pose(body,[
+        {transform:'none'},
+        {transform:shift(side*.025,-.109)+' rotate('+(side*3+(x-a)*4)+'deg)',offset:.43},
+        {transform:shift(0,.012)+' rotate('+side+'deg)',offset:.86},{transform:'none'}
+      ],ms);
+      pose(shade,[{transform:'none'},{transform:'scale(.73,.82)',opacity:.6},{transform:'none'}],ms);
+      pose(side>0?left:right,[{transform:'none'},{transform:'translate(6%,-8%) rotate(-13deg)'},{transform:'none'}],ms);
+      pose(side>0?right:left,[{transform:'none'},{transform:'translateX(-4%) rotate(10deg)'},{transform:'none'}],ms);
+      pose(lamp,[{transform:'none'},{transform:'rotate('+side*21+'deg)',offset:.58},{transform:'none'}],ms);
+      pose(baton,[{transform:'none'},{transform:'rotate('+(-side*10)+'deg)'},{transform:'none'}],ms);
+    }
     function fx(p,cls,text){
       const el=node('fx feedback '+cls,text),[x,y]=xy(p);
       el.style.gridArea=(y+1)+' / '+(x+1)+' / span 1 / span 1';
@@ -59,13 +117,21 @@ globalThis.TowerFX=(()=>{
     function ring(p,cls='',ms=160,delay=0){
       transient(fx(p,'fx-ring '+cls),halo,ms,delay);
     }
-    let lane=0;
-    function float(p,text,cls=''){
+    function float(p,text,cls='',delay=0){
       const el=fx(p,'float '+cls,text);
-      el.style.top=(cls==='strike'?45:cls==='awaken'?18:(lane++%2)*32+6)+'%';
-      const x=xy(p)[0],shift=x===0?'18%':x===10?'-18%':'0%';
-      const frames=[{translate:shift+' 0',opacity:.5},{opacity:1,offset:.24},{translate:shift+' -115%',opacity:0}];
-      transient(el,frames,cls==='awaken'?740:360);
+      const [x,y]=xy(p),combat=cls==='strike'||cls==='unhurt';
+      // 单手连点时把拾取数值放在角色侧面，不盖住前进方向。
+      if(!cls||combat){
+        const left=x>5;
+        el.style.left=(left?'-8%':'108%');
+        el.style.transform=left?'translateX(-100%)':'none';
+        el.style.top='33%';
+      }else el.style.top='18%';
+      const side=x===0?'34%':x===10?'-34%':'0%',rise=y===0?'95%':'-115%';
+      const shiftX=cls==='awaken'?side:'0%';
+      const frames=[{translate:shiftX+' 0',opacity:0},{opacity:1,offset:.14},
+        {opacity:1,offset:.68},{translate:shiftX+' '+rise,opacity:0}];
+      transient(el,frames,cls==='awaken'?740:combat?570:360,delay);
     }
     function stars(p,n){
       for(let i=0;i<n;i++){
@@ -139,7 +205,89 @@ globalThis.TowerFX=(()=>{
         pluses.set(k,{n,cancel});
       }
     }
-    function scatter(p){
+    // 一次规则结算压缩成一次交锋。先手先扑、受伤才后撤，终击后碎片沿出手方向飞散。
+    function duel(p,t,from,report){
+      const [x,y]=xy(p),[a,b]=xy(from),dx=x-a,dy=y-b;
+      const boss=enemies[t].boss,first=!!(report.first||report.drain);
+      const counter=report.loss>0;
+      const ms=(counter?530:355)+(boss?80:0)+(window.innerWidth<=780?60:0),impact=counter ? .70 : .49;
+      const end=Math.round(impact*ms);
+      const toward=(q,h=0)=>shift(dx*q,dy*q+h);
+      const start={transform:shift(-dx+offset[0],-dy+offset[1])};
+      const advance=(at,q,h=0)=>({offset:at,transform:toward(q,h)});
+      const clash=counter&&!first;
+      pose(traveler,[start,
+        ...(clash?[advance(.11,-1.04),advance(.23,-.63,-.055),advance(.29,-.63,-.055)]:[]),
+        ...(counter?[advance(first ? .19 : .43,-.96),advance(.53,-1.07,.015)]:[advance(.19,-1.05)]),
+        advance(impact,-.46,-.08),advance(impact+.065,-.46,-.08),
+        advance(.93,-.035,.02),advance(1,0)],ms);
+      const tilt=dx||1;
+      const lean=(at,angle,z=0)=>({offset:at,transform:'perspective(165px) translateZ('+z+'px) rotateY('+(-tilt*angle*1.6)+'deg) rotate('+tilt*angle+'deg)'});
+      pose(body,[lean(0,0),...(clash?[lean(.23,11,24)]:[]),
+        ...(counter?[lean(first ? .23 : .46,-13,10)]:[]),lean(impact-.12,-8,15),lean(impact,13,34),
+        lean(impact+.06,11,27),lean(.94,-3),lean(1,0)],ms);
+      const swing=(at,deg)=>({offset:at,transform:'rotate('+deg+'deg)'});
+      pose(baton,[swing(0,0),...(clash?[swing(.12,-31),swing(.235,65),swing(.35,45)]:[]),
+        swing(impact-.14,-43),swing(impact,75),swing(impact+.08,61),swing(1,0)],ms);
+      pose(lamp,[swing(0,0),swing(.28,27),swing(impact,-29),swing(.93,12),swing(1,0)],ms);
+      pose(left,[swing(0,0),swing(impact,24),swing(1,0)],ms);
+      pose(right,[swing(0,0),swing(impact,-20),swing(1,0)],ms);
+      const kind=enemies[t].paper||'纸巡将鹤鸢'.includes(t)?'paper':
+        '鸮猫鹰隼翎鸦鹫蛮'.includes(t)?'feather':'石狮卫魁像岩骨泥翁'.includes(t)?'stone':'ember';
+      const foe=fx(p,'foe-echo'+(boss?' boss-echo':''));
+      const pool=fx(p,'duel-pool');
+      pool.style.transform=shift(-dx*.10,-dy*.10);
+      pose(pool,[{opacity:0},{opacity:.9,offset:.2},{opacity:1,offset:impact},{opacity:0}],ms,()=>pool.remove());
+      // 原图在受力点分成四片，近侧掠过灯光，远侧向地面消隐。
+      for(let i=0;i<4;i++){
+        const piece=node('impact-shard');piece.append(Art.sprite(t));foe.append(piece);
+        const side=i%2?1:-1,front=i<2;
+        const ux=dx*.37-dy*side*.36,uy=dy*.37+dx*side*.36;
+        pose(piece,[{transform:'none',opacity:1},{transform:'none',offset:impact,filter:'brightness(1)',opacity:1},
+          {transform:shift(ux*.23,uy*.23)+' scale(1.05)',filter:'brightness(2.8)',offset:impact+.055},
+          {transform:shift(ux,uy+(front?-.32:.18))+' perspective(130px) rotateY('+side*66+'deg) rotateX('+(front?42:-46)+'deg) scale('+(front?1.18:.6)+')',opacity:0}
+        ],ms);
+      }
+      const foeMove=(at,q,h=0)=>({offset:at,transform:toward(q,h)+' perspective(165px) translateZ('+
+        (at===0?0:q<0?34:14)+'px) rotateX('+(-q*65)+'deg) rotateY('+q*tilt*85+'deg)'});
+      const reply=first ? .18 : .425;
+      pose(foe,[foeMove(0,0),...(clash?[foeMove(.21,0),foeMove(.28,.19,-.07)]:[]),
+        ...(counter?[foeMove(reply,-.34,-.055),foeMove(reply+.075,-.28)]:[]),
+        foeMove(impact-.065,0),foeMove(impact+.02,.08),foeMove(1,.27,-.09)
+      ],ms,()=>foe.remove());
+
+      const angle=Math.atan2(dy,dx)*180/Math.PI;
+      function sweep(cell,msAt,red,heavy){
+        const arc=fx(cell,'clapper-arc'+(red?' counter':'')+(heavy?' final-blow':''));
+        const angle0=angle+(red?180:0);
+        const frame=(deg,scale,opacity,offset)=>({offset,opacity,transform:'rotate('+deg+'deg) scale('+scale+')'});
+        combatFx(arc,[frame(angle0-62,.52,0,0),frame(angle0-12,.98,1,.28),
+          frame(angle0+16,1.05,1,.49),frame(angle0+68,1.15,0,1)],heavy?210:145,Math.max(0,msAt-44));
+      }
+      if(clash)sweep(p,ms*.23,false,false);
+      if(counter){
+        const when=ms*reply;
+        sweep(from,when,true,false);
+        pose(face,[{filter:'none'},{filter:'none',offset:reply-.01},
+          {filter:'sepia(1) saturate(5) hue-rotate(-39deg) brightness(1.75)',offset:reply+.025},
+          {filter:'none',offset:reply+.2},{filter:'none'}],ms);
+        float(from,'−'+report.loss,'strike',when);
+      }else float(from,'无伤','unhurt',end);
+      sweep(p,end,false,true);
+      const light=fx(p,'contact-light');
+      combatFx(light,[{opacity:0,transform:'scale(.38)'},{opacity:1,transform:'scale(1)',offset:.2},
+        {opacity:0,transform:'scale(1.36)'}],boss?260:184,end-12);
+      for(let i=0;i<(boss?10:6);i++){
+        const bit=fx(p,'chip '+kind);
+        const dir=(angle+(i%2?1:-1)*(27+24*(i>>1)))*Math.PI/180;
+        const u=Math.cos(dir)*(.55+(i%3)*.17),v=Math.sin(dir)*.68;
+        combatFx(bit,[{opacity:0,transform:'scale(.3)'},{opacity:1,offset:.1},
+          {transform:shift(u*.63,v*.64-.29)+' rotate('+(i*59)+'deg)',opacity:1,offset:.47},
+          {transform:shift(u,v+.18)+' rotate('+(i*97)+'deg)',opacity:0}],245+i*11,end+i*3);
+      }
+      return end;
+    }
+    function scatter(p,wait=0){
       // 落点格始终可点。只抛一份无交互的图标，先捡走就立刻收掉它。
       const [x,y]=xy(p);
       const entries=Object.entries(drops[p]||{});
@@ -153,10 +301,14 @@ globalThis.TowerFX=(()=>{
           return {offset:260*t/360,transform:'translate('+(x-a)*(1-t)*100+'%,'+((y-b)*(1-t)-3.15*t*(1-t))*100+'%)',
             opacity:Math.min(1,t*5)};
         });
-        frames.push({offset:.8,transform:'scale(1.24,.68)'},{offset:.92,transform:'scale(.93,1.12)'},{transform:'none'});
-        const cancel=transient(el,frames,360,delay,()=>{box.classList.remove('landing');landing.delete(dest);});
+        frames.push({offset:.8,transform:'scale(1.24,.68)'},{offset:.92,transform:'scale(.93,1.12)'},{offset:1,transform:'none'});
+        if(wait){
+          for(const frame of frames)frame.offset=(wait+360*frame.offset)/(360+wait);
+          frames.unshift({...frames[0],offset:0});
+        }
+        const cancel=transient(el,frames,360+wait,delay,()=>{box.classList.remove('landing');landing.delete(dest);});
         const light=fx(dest,'fx-ring land-light');
-        const end=transient(light,halo,175,delay+(simple()?120:260));
+        const end=transient(light,halo,175,wait+delay+(simple()?120:260));
         landing.set(dest,()=>{cancel();end();});
       });
     }
@@ -166,7 +318,7 @@ globalThis.TowerFX=(()=>{
       const cancel=transient(el,[{opacity:0,translate:'0 9px'},{opacity:1,offset:.1},{opacity:1,offset:.85},{opacity:0,translate:'0 -11px'}],ms);
       if(cls==='drum-line')watchCall=cancel;
     }
-    function paint(id,{p,t,got,set,quest,hint,loss,extra,title,s,old}){
+    function paint(id,{p,t,got,set,quest,hint,report,extra,title,s,old}){
       switch(id){
         case 'coin':case 'key':case 'water':case 'ruby':case 'jade':case 'gear':case 'rare':{
           const k=got||t;
@@ -186,21 +338,21 @@ globalThis.TowerFX=(()=>{
           }
           float(p,gear[k]?gear[k].name+' +1':effect(k));break;
         }
-        case 'hit':
-          transient(fx(p,'fx-slash'),[{opacity:0,transform:'scale(.65) rotate(-8deg)'},
-            {opacity:1,transform:'scale(1.06) rotate(2deg)',offset:.22},{opacity:0,transform:'scale(1.2) rotate(6deg)'}],420);
-          if(!simple())animate(cell(p).querySelector('.hero-piece'),[
-            {filter:'brightness(2.1) drop-shadow(0 0 8px #ffe6a8)',transform:'translateX(-5%) scale(1.04)'},
-            {filter:'brightness(1.25)',transform:'translateX(4%) scale(.98)',offset:.45},
-            {filter:'drop-shadow(0 3px 4px rgba(0,0,0,.55))',transform:'none'}],360);
-          float(p,'−'+loss,'strike');
-          if(title||extra)float(p,title||'悬赏 +'+D.bounties[t].cash,'awaken');
-          if(!enemies[t].boss)scatter(p);
+        case 'hit':{
+          if(simple()){
+            transient(fx(p,'fx-slash'),fade,260);
+            float(p,report.loss?'−'+report.loss:'无伤',report.loss?'strike':'unhurt');
+          }else report.impact=duel(p,t,old.p,report);
+          if(title||extra)float(p,title||'悬赏 +'+D.bounties[t].cash,'awaken',report.impact);
+          if(!enemies[t].boss)scatter(p,report.impact);
           break;
+        }
         case 'boss':{
-          const el=fx(p,'boss-flare');el.append(Art.sprite(t));transient(el,fade,110);
-          if(!simple())animate(grid,[{translate:'0 0'},{translate:'2px -2px'},{translate:'-2px 1px'},{translate:'none'}],120);
-          scatter(p);break;
+          if(t==='鬼')$('dialog').style.setProperty('--drop-time',
+            Math.max(640,report.impact+(enemies[t].loot.length-1)*55+320)+'ms');
+          const el=fx(p,'boss-flare');el.append(Art.sprite(t));combatFx(el,fade,110,report.impact);
+          if(!simple())pose(grid,[{translate:'0 0'},{translate:'2px -2px'},{translate:'-2px 1px'},{translate:'none'}],120,null,report.impact);
+          scatter(p,report.impact);break;
         }
         case 'set':card(set,set.keys,'outfit-card',2500);break;
         case 'drum2':banner('关门关窗，防盗防贼',2130,'drum-line');break;
@@ -257,10 +409,11 @@ globalThis.TowerFX=(()=>{
     function after(old,s,cmd,t,hint){
       const p=s.p,got=s.gear.slice(old.gear.length),pick=got||items[t]&&t;
       if(enemies[t]){
-        emit('hit',{p,t,loss:Tower.fight(old,t).loss,title:Tower.people[cmd]?'叫醒了'+enemies[t].name:'',
+        const report={...Tower.fight(old,t),impact:0};
+        emit('hit',{p,t,old,report,loss:report.loss,title:Tower.people[cmd]?'叫醒了'+enemies[t].name:'',
           extra:s.bounties!==old.bounties});
-        if(enemies[t].boss)emit('boss',{p,t});
-      }
+        if(enemies[t].boss)emit('boss',{p,t,report});
+      }else if(!simple()&&around[old.p].includes(p))walk(old.p,p);
       if(s.accepted.length>old.accepted.length)emit('accept',{p,s,hint,quest:quests[s.accepted.at(-1)]});
       if(s.done.length>old.done.length)emit('reward',{p,got});
       if(pick){
@@ -295,7 +448,7 @@ globalThis.TowerFX=(()=>{
     function scene(s){
       sound.scene(floor(s.p),around[s.p].some(p=>enemies[tile(s,p)]?.boss));
     }
-    const api={after,paint,scene,simple,motion,clear,emit,floorFade};
+    const api={after,paint,scene,simple,motion,clear,emit,floorFade,traveler,depart,stepMs};
     return api;
   }
   return {create};

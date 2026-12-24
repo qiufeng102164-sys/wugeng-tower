@@ -240,7 +240,7 @@ function element(cls,txt){
   return el;
 }
 
-function draw(p,from,box=cells[p%area]){
+function draw(p,box=cells[p%area]){
   const s=state(),t=tile(s,p),hero=s.p===p,k=hero?'人':t;
   const e=enemies[t],f=e&&fight(s,t),secret=hidden(s,t,p),q=people[p],target=Tower.targets[p];
   const mark=q&&ready(s,q)?'交':target&&Tower.remaining(s,target).includes(p)&&s.accepted.includes(target.i)?'!':
@@ -253,7 +253,6 @@ function draw(p,from,box=cells[p%area]){
   box.className=t==='＃'?'cell wall':'cell';
   if(!Art.sprites[k]){box.removeAttribute('aria-label');return;}
   box.setAttribute('aria-label',hero?'打更人'+(titles[t]||''):secret?'剪影':nameOf(t,p)+(e?'，'+cost(s,t):'')+mark);
-  const shadow=element('entity-shadow');
   if(hero){
     box.classList.add('player');
 
@@ -261,21 +260,15 @@ function draw(p,from,box=cells[p%area]){
       box.classList.add('on-stairs');
       box.append(Art.sprite(t,'stair-base'));
     }
-    const traveler=element('traveler');
-    traveler.append(element('player-aura'),shadow,Art.sprite(k,'hero-piece'));
-    box.append(traveler);
-    if(!feedback.simple()&&from!==undefined&&Tower.around[from].includes(p)){
-      const [x,y]=xy(p),[a,b]=xy(from);
-      traveler.animate([{transform:'translate('+((a-x)*100)+'%,'+((b-y)*100)+'%)'},{transform:'none'}],
-        {duration:68,easing:'ease-out'});
-    }
+    box.append(feedback.traveler);
     return;
   }
 
-  box.append(shadow,Art.sprite(k));
+  box.append(element('entity-shadow'),e?Art.enemySprite(k,p):Art.sprite(k));
   if(s.drops[p])box.classList.add('loot-ground');
   if(secret){box.classList.add('shadow-item');return;}
   if(f){
+    if(xy(p)[1]===0)box.classList.add('top-row');
     if(e.boss)box.classList.add('is-boss');
     if(e.trait)box.append(element('token trait',e.trait[0]+(e.second?'吸':'')));
     if(e.loot&&!e.boss)box.append(element('token pack','包'));
@@ -290,7 +283,7 @@ function draw(p,from,box=cells[p%area]){
   if(mark)box.append(element('token errand',mark));
   if('醒页绯黄青暗亭渡路家格幼药夹炉祠钟丹汤'.includes(t)||D.errands[t])box.append(element('token caption',t==='醒'?nameOf(t,p).replace('你的','').slice(0,2):t==='绯'?'红':t==='暗'?'裂':t==='幼'?'小狐':t==='祠'?'功德':t));
 }
-function refresh(from,viaStair=false){
+function refresh(viaStair=false){
   clearPath();
   const s=state(), f=floor(s.p);
   if(activeFloor!==f){
@@ -303,7 +296,7 @@ function refresh(from,viaStair=false){
     $('floor').textContent=floorName(f);$('room').textContent=D.floors[f];
     welcome();
   }
-  for(let i=0;i<area;i++)draw(f*area+i,from);
+  for(let i=0;i<area;i++)draw(f*area+i);
   for(const k of Object.keys(names)){
     if(previousStats?.[k]===s[k])continue;
     $(k).textContent=s[k];
@@ -344,8 +337,8 @@ function refresh(from,viaStair=false){
   feedback.scene(s);
   if(s.won)finish();
 }
-function stop(){clearTimeout(timer);clearPath();}
-function run(cmd){
+function stop(){clearTimeout(timer);timer=undefined;clearPath();}
+function run(cmd,walkDelay){
   clearPath();
   const old=state(),t=typeof cmd==='number'?tile(old,cmd):null,r=game.play(cmd);
   if(r.bell){chooseEnding();return false;}
@@ -356,7 +349,8 @@ function run(cmd){
   if(r.state){
     save(old,cmd);
     tell(r.state.journal.slice(old.journal.length).filter(id=>id!=='post鬼'));
-    refresh(old.p,cmd in Tower.stairs||cmd==='continue');
+    feedback.depart(old.p,r.state.p,walkDelay);
+    refresh(cmd in Tower.stairs||cmd==='continue');
     teach(r.state.tips.slice(old.tips.length));
   }
   if(r.shop){shop();return false;}
@@ -402,20 +396,19 @@ function clearPath(){
   if(shown!==''&&tip)notice(...tip);
   shown='';
 }
+function mark(q,cls){
+  const box=cells[q%area];
+  box.classList.add(cls);
+  trail.push(box);
+}
+function markRoute(route){
+  for(const step of route.slice(0,-1))mark(step,'path-step');
+  mark(route.at(-1),'path-goal');
+}
 function previewPath(p){
   const s=state(),t=tile(s,p),route=path(s,p);
-
-  const blocked=!route||!!Tower.obstacle(s,t);
-  function mark(q,cls){
-    const box=cells[q%area];
-    box.classList.add(cls);
-    trail.push(box);
-  }
-  if(blocked)mark(p,'path-blocked');
-  else if(route.length){
-    for(const step of route.slice(0,-1))mark(step,'path-step');
-    mark(p,'path-goal');
-  }
+  if(!route||Tower.obstacle(s,t))mark(p,'path-blocked');
+  else if(route.length)markRoute(route);
 }
 
 function travel(p){
@@ -430,14 +423,20 @@ function travel(p){
     else notice('塔','前路受阻','自动行走不会替你战斗、开门或上下楼。',true);
     return;
   }
-  function next(){
+  let walkDelay=0;
+  function walkNext(){
+    timer=undefined;
     if(!route.length||dialog.open)return;
-    const moved=move(route.shift());
+    const moved=run(route.shift(),walkDelay);
     // 途中拾取仍会出卡片。保留玩家刚点的目标说明，直到办完或改走别处。
     if(moved&&task&&targetInfo(state(),p))notice(t,nameOf(t,p),targetInfo(state(),p));
-    if(moved&&route.length)timer=setTimeout(next,90);
+    if(moved&&route.length){
+      markRoute(route);
+      walkDelay=feedback.stepMs();
+      timer=setTimeout(walkNext,walkDelay);
+    }
   }
-  next();
+  walkNext();
 }
 function combat(p){
   const now=state(),t=tile(now,p),route=path(now,p);
@@ -454,9 +453,6 @@ function combat(p){
   if(fatal)feedback.emit('block',{p});
   $('fight').onclick=()=>{dialog.close();travel(p);};
 }
-function move(p){
-  return run(p);
-}
 function pointed(e){
   const box=e.target.closest('.cell');
   return box ? activeFloor*area+Number(box.dataset.i) : -1;
@@ -471,7 +467,7 @@ grid.addEventListener('click',e=>{
   else travel(p);
 });
 grid.addEventListener('pointermove',e=>{
-  if(e.pointerType!=='mouse')return;
+  if(e.pointerType!=='mouse'||timer!==undefined)return;
   const p=pointed(e);
   if(p===shown||dialog.open)return;
   clearPath();
@@ -481,7 +477,7 @@ grid.addEventListener('pointermove',e=>{
   const info=description(state(),tile(state(),p),p);
   if(info)notice(...info.slice(0,3),!!info[3],true);
 });
-grid.addEventListener('pointerleave',clearPath);
+grid.addEventListener('pointerleave',()=>{if(timer===undefined)clearPath();});
 function undo(){
   stop();
   if(game.undo()){
@@ -780,7 +776,7 @@ document.addEventListener('keydown',e=>{
     $('fight').focus();
     return;
   }
-  move(p);
+  run(p);
 });
 status(resume.error===Archive.unavailable?resume.error:'',resume.game?'✓ 已续玩':'每步自动保存',resume.warning||resume.error);
 refresh();

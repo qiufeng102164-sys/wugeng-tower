@@ -485,7 +485,8 @@ const errandArt={字:'书',姓:'符',愿:'牌',契:'书',声:'暖',砂:'钱'};
 for(const [key,base] of Object.entries(errandArt)){
   files[key]=files[base];sprites[key]=true;
 }
-function temporary(k,cls){
+// 地图待机可以单独取出绘制层。图鉴、战斗等入口仍画整张图。
+function temporary(k,cls,part){
   const el=canvas(256),c=el.getContext('2d');
   el.className=cls;
   el.setAttribute('aria-hidden','true');
@@ -540,14 +541,17 @@ function temporary(k,cls){
       if(cub){c.translate(9,12);c.scale(.82,.82);}
       for(const side of [-1,1]){
         c.save();c.translate(50,0);c.scale(side,1);
-        if(side===1||'母双'.includes(k)){
+        if((side===1||'母双'.includes(k))&&(!part||part===(side===1?'fox-tail':'fox-brush'))){
           shape('M0 88 Q59 95 44 29 Q36 51 21 57 Q5 62 0 88Z',fur,ink,3);
           shape('M42 34 Q51 52 40 63 L35 54 26 56Z','#fff1c8',null);
         }
         c.restore();
       }
-      shape('M32 50 Q9 102 41 92 L50 89 60 93 Q88 99 68 51Z',fur,ink,3);
-      shape('M26 60 L48 86 70 60Z','#fff4d5',null);
+      if(!part||part==='fox-body'){
+        shape('M32 50 Q9 102 41 92 L50 89 60 93 Q88 99 68 51Z',fur,ink,3);
+        shape('M26 60 L48 86 70 60Z','#fff4d5',null);
+      }
+      if(part&&part!=='fox-head')return;
       shape('M17 35 L13 5 Q29 9 38 21 Q50 16 62 21 Q73 9 87 5 L83 35 90 57 72 60 50 74 26 61 9 57Z',fur,ink,4);
       shape('M20 15 L34 25 23 33Z M80 15 L66 25 77 33Z','#8c3023',null);
       shape('M11 55 Q28 45 50 57 Q72 45 89 55 L50 73Z','#fff6dc',null);
@@ -559,6 +563,7 @@ function temporary(k,cls){
       if(cub){c.scale(1/.82,1/.82);c.translate(-9,-12);}
     }else if(k==='蛇'){
       for(const side of [-1,1]){
+        if(part&&part!==(side===1?'snake-right':'snake-left'))continue;
         c.save();c.translate(50,0);c.scale(side,1);
         shape('M-8 82 C71 76 -11 50 23 25',null,ink,21);
         shape('M-8 82 C71 76 -11 50 23 25',null,'#60be8f',14);
@@ -572,8 +577,10 @@ function temporary(k,cls){
       const tone=({夜:'brightness(.60) saturate(.6) hue-rotate(295deg)',黑:'invert(.85) hue-rotate(160deg)',
         陶:'sepia(.95) saturate(2)',骨:'grayscale(1) brightness(1.35)',青:'hue-rotate(170deg) saturate(1.4)',
         焰:'sepia(.7) saturate(3)',金:'sepia(.9) saturate(2.6) brightness(1.12)',面:'hue-rotate(285deg)'})[sign]||'none';
-      if('判隍夜'.includes(k))shape('M12 50 A38 38 0 1 1 88 50 A38 38 0 1 1 12 50Z','#a5252533',k==='夜'?'#ff4949':gold,5);
-      base(body,0,0,100,100,tone);
+      if((!part||part==='halo')&&'判隍夜'.includes(k))shape('M12 50 A38 38 0 1 1 88 50 A38 38 0 1 1 12 50Z','#a5252533',k==='夜'?'#ff4949':gold,5);
+      if(part==='halo')return;
+      if(part!=='prop')base(body,0,0,100,100,tone);
+      if(part==='body')return;
       if('判隍冠'.includes(sign)){
         shape('M24 33 V14 Q50 -4 76 14 V33 L50 29Z',sign==='隍'?'#a83014':ink,gold,3);
         shape('M24 21 L1 14 4 24 24 28 M76 21 L99 14 96 24 76 28Z',ink,gold);
@@ -621,20 +628,26 @@ function temporary(k,cls){
       shape('M30 31 H70 V40 H30Z M19 65 Q48 74 81 65 L80 77 Q49 85 20 77Z','#963323',gold);
       shape('M49 31 Q28 22 55 1 Q51 12 61 16 Q68 30 49 31Z','#fff6a6','#fd8838',4);
     }else if(k==='鬼'){
-      base('常',-3,-36,106,132,'brightness(.72) sepia(.8) hue-rotate(128deg) saturate(2)');
+      if(part==='water'){waves(82);return;}
+      if(part!=='hair')base('常',-3,-36,106,132,'brightness(.72) sepia(.8) hue-rotate(128deg) saturate(2)');
+      if(part==='drowned')return;
       shape('M11 72 Q7 0 48 3 Q89 1 83 72 L67 47 67 75 54 32 46 64 43 27 23 86 28 35Z',grad('#31505b','#091321'));
       shape('M34 18 L20 53 M56 11 L68 39 M73 23 L76 45',null,'#5b8587');
-      shape('M33 40 L40 39 M56 39 L62 40',null,foam,3);waves(82);
+      shape('M33 40 L40 39 M56 39 L62 40',null,foam,3);
+      if(!part)waves(82);
     }else{
       const old=k==='船';
-      base('纸',1,5,96,94,old?'sepia(.6) hue-rotate(135deg)':'sepia(.5) hue-rotate(303deg)');
+      if(part!=='prop'&&part!=='hat')base('纸',1,5,96,94,old?'sepia(.6) hue-rotate(135deg)':'sepia(.5) hue-rotate(303deg)');
+      if(part==='body')return;
       if(old){
-        shape('M6 30 L43 5 60 5 94 30 Q56 40 6 30Z',wood);
-        shape('M48 9 L30 29 M54 9 L68 29 M42 49 L51 55 60 49 53 65 46 65Z','#d7cab0');
-        shape('M93 8 L77 96',null,gold,5);
+        if(part!=='prop'){
+          shape('M6 30 L43 5 60 5 94 30 Q56 40 6 30Z',wood);
+          shape('M48 9 L30 29 M54 9 L68 29 M42 49 L51 55 60 49 53 65 46 65Z','#d7cab0');
+        }
+        if(part!=='hat')shape('M93 8 L77 96',null,gold,5);
       }else{
-        shape('M21 40 Q23 -5 62 11 L86 25 83 56 70 31 42 20Z',grad('#cf5041','#562439'));
-        base('暖',-7,43,53,50);
+        if(part!=='prop')shape('M21 40 Q23 -5 62 11 L86 25 83 56 70 31 42 20Z',grad('#cf5041','#562439'));
+        if(part!=='hat')base('暖',-7,43,53,50);
       }
     }
   }
@@ -763,8 +776,58 @@ function spriteNode(key,cls){
 }
 function icon(key){return spriteNode(key,'art-icon');}
 function sprite(key,cls=''){return spriteNode(key,('sprite '+cls).trim());}
+// 毫秒、由后到前的关节。替身跟随实际底图，狐狸、双蛇和水鬼沿用上面的独立笔画。
+const stances={
+  纸:[2110,'paper-coat paper-left paper-right paper-face'],
+  猫:[2550,'owl-chest owl-far owl-wing owl-head'],
+  石:[3140,'stone-paws stone-mane stone-face'],
+  将:[2440,'guard-armor guard-lance guard-plumes'],
+  常:[2840,'spirit-robe spirit-sleeve spirit-streamer spirit-head'],
+  人:[2390,'lord-coat lord-lamp lord-club lord-scarf'],
+  鬼:[2430,'drowned hair water'],
+  蛇:[2160,'snake-left snake-right'],
+  狐:[2220,'fox-brush fox-tail fox-body fox-head']
+};
+function enemySprite(key,p=0){
+  const rig=document.createElement('span'),figure=document.createElement('span');
+  rig.className='foe-rig sprite';
+  rig.setAttribute('aria-hidden','true');
+  rig.append(figure);
+  // 今后若补了独立原画，不能再按旧替身的轮廓切图。
+  const custom=images[key]?.naturalWidth&&!stances[key];
+  const portrait=portraits[key],river=key==='船'||key==='渔';
+  const base=custom?key:'母双独魇蚀'.includes(key)?'狐':portrait?.[0]||(river?'纸':substitutes[key]?.[1]||key);
+  const [pace,parts]=stances[base]||[2600,''];
+  const seed=(p*137+key.charCodeAt(0)*31)>>>0;
+  const ms=pace+seed%421-210;
+  // 重绘战损时仍沿用当前节拍，每个位置的周期、起拍都不同。
+  rig.style.setProperty('--foe-ms',ms+'ms');
+  rig.style.setProperty('--foe-start',-((performance.now()+seed*17)%ms)+'ms');
+  figure.className='foe-figure';
+  if(!parts){figure.append(sprite(key,'foe-part'));return rig;}
+  const drawn='鬼蛇狐'.includes(base);
+  if('判隍夜'.includes(key))figure.append(temporary(key,'foe-part','halo'));
+  for(const [i,name] of parts.split(' ').entries()){
+    if(name==='fox-brush'&&!'母双'.includes(key))continue;
+    const cls='foe-part '+name+(i&&!drawn?' foe-cut':'');
+    if(drawn)figure.append(temporary(base==='狐'?key:base,cls,name));
+    else if(portrait||river)figure.append(temporary(key,cls,'body'));
+    else figure.append(sprite(key,cls));
+  }
+  if(base==='石'){
+    const eyes=document.createElement('span');
+    eyes.className='foe-part stone-eyes foe-cut';figure.append(eyes);
+  }
+  if(river)figure.append(temporary(key,'foe-part paper-hat','hat'));
+  if(river||portrait){
+    const sign=portrait?.[1]||key;
+    const prop=sign==='船'?'boat-pole':sign==='焰'?'foe-flame':'剪书梆钱灯刃渔鼓晷'.includes(sign)?'foe-tool':'';
+    if(prop||'隍判冠夜'.includes(sign))figure.append(temporary(key,'foe-part '+prop,'prop'));
+  }
+  return rig;
+}
 function rng(seed){
   return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 }
-return {canvas,painter,stamp,glow,icon,rng,sprites,files:images,textures,ready,sprite,spriteNode};
+return {canvas,painter,stamp,glow,icon,rng,sprites,files:images,textures,ready,sprite,enemySprite,spriteNode};
 })();
