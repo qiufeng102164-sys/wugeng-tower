@@ -286,7 +286,7 @@ const textureFiles={
 // 原图按路径共用。初始棋盘只用准备好的原画，选配图仍可在离线目录补入。
 const cache=new Map();
 const hosted=/^https?:$/.test(window.location?.protocol);
-const packRequest=hosted&&window.towerArt;
+const packRequest=window.towerArt;
 function preload(paths,allowed){
   const images={};
   for(const [key,src] of Object.entries(paths)){
@@ -300,7 +300,7 @@ function preload(paths,allowed){
   }
   return images;
 }
-const textures=preload(textureFiles),images=preload(files,hosted?bundled:null);
+const textures=preload(textureFiles),images=preload(files,(hosted||packRequest)?bundled:null);
 const originals=[...bundled,...Object.values(textureFiles)];
 function ready(start,progress){
   const pending=new Set(originals);
@@ -392,7 +392,7 @@ function spriteNode(key,cls){
       img.replaceWith(copy);
     }
   };
-  img.src=source.currentSrc||files[key];
+  img.src=source.currentSrc||source.src||files[key];
   return img;
 }
 function icon(key){return spriteNode(key,'art-icon');}
