@@ -11,7 +11,15 @@
 <meta property="og:image" content="https://qiufeng102164-sys.github.io/wugeng-tower/assets/bg-night.jpg">
 <meta property="og:url" content="https://qiufeng102164-sys.github.io/wugeng-tower/">
 <title>五更塔 · 留人到五更</title>
+<script>
+// 和样式、游戏脚本并行下载。旧浏览器和离线入口仍可直接读取 PNG。
+if (location.protocol !== 'file:' && window.fetch) {
+  window.towerArt = fetch('web-art.json?v=1', {priority:'high'})
+    .then(response => response.ok ? response.json() : null).catch(() => null);
+}
+</script>
 <link rel="stylesheet" href="tower.css?v=art2">
+<link rel="preload" as="image" href="assets/hero-portrait.jpg" fetchpriority="low">
 </head>
 <body>
 <canvas id="sky" aria-hidden="true"></canvas>
@@ -85,6 +93,6 @@
 </main>
 <dialog id="dialog" aria-labelledby="heading"><div id="panel" class="frame"></div></dialog>
 <script src="data.js"></script><script src="rules.js"></script><script src="save.js"></script>
-<script src="pixels.js?v=art2"></script><script src="scenery.js"></script><script src="audio.js"></script><script src="feedback.js?v=motion1"></script><script src="game.js?v=art2"></script>
+<script src="pixels.js?v=load1"></script><script src="scenery.js"></script><script src="audio.js"></script><script src="feedback.js?v=motion1"></script><script src="game.js?v=load1"></script>
 </body>
 </html>

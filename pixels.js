@@ -285,20 +285,21 @@ const textureFiles={
 };
 // 原图按路径共用。初始棋盘只用准备好的原画，选配图仍可在离线目录补入。
 const cache=new Map();
+const hosted=/^https?:$/.test(window.location?.protocol);
+const packRequest=hosted&&window.towerArt;
 function preload(paths,allowed){
   const images={};
   for(const [key,src] of Object.entries(paths)){
     if(allowed&&!allowed.has(src))continue;
     if(!cache.has(src)){
       const img=new Image();
-      img.src=src;
+      if(!packRequest)img.src=src;
       cache.set(src,img);
     }
     images[key]=cache.get(src);
   }
   return images;
 }
-const hosted=/^https?:$/.test(window.location?.protocol);
 const textures=preload(textureFiles),images=preload(files,hosted?bundled:null);
 const originals=[...bundled,...Object.values(textureFiles)];
 function ready(start,progress){
@@ -313,10 +314,16 @@ function ready(start,progress){
     // 连续十秒没有进度时允许手动重试，原请求若随后成功仍可直接入塔。
     if(pending.size)stall=setTimeout(()=>progress(done,originals.length,retry),10000);
   }
-  function watch(src){
+  function watch(src,packed=false){
     const img=cache.get(src);
     function finish(){
       img.onload=img.onerror=null;
+      // 单个条目损坏或浏览器不能解码 WebP 时，只为这张图取原始 PNG。
+      if(packed&&!img.naturalWidth){
+        img.src=src;
+        watch(src);
+        return;
+      }
       if(!pending.delete(src))return;
       if(!img.naturalWidth)failed.add(src);
       update();
@@ -337,8 +344,27 @@ function ready(start,progress){
     }
     if(pending.size)update();
   }
-  for(const src of originals)watch(src);
-  if(pending.size)update();
+  function begin(pack){
+    clearTimeout(stall);
+    for(const src of originals){
+      const data=pack?.[src];
+      const packed=typeof data==='string'&&data.startsWith('data:image/webp;base64,');
+      if(packRequest)cache.get(src).src=packed?data:src;
+      watch(src,packed);
+    }
+    if(pending.size)update();
+  }
+  if(!packRequest){begin();return;}
+  // 图包久未返回时允许直接切回原图，迟到的包不能覆盖已启动的画面。
+  let waiting=true;
+  function accept(pack){
+    if(!waiting)return;
+    waiting=false;
+    begin(pack);
+  }
+  progress(null,originals.length,null);
+  stall=setTimeout(()=>progress(0,originals.length,()=>accept(null)),10000);
+  packRequest.then(accept,()=>accept(null));
 }
 function composed(key,cls){
   if(errandArt[key])return spriteNode(errandArt[key],cls);

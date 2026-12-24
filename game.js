@@ -19,6 +19,10 @@ Art.ready(()=>{
   document.body.dataset.art='ready';
   start();
 },(done,total,again)=>{
+  if(done===null){
+    message.textContent='正在载入画面…';
+    return;
+  }
   track.max=total;track.value=done;
   message.textContent=again?'还有 '+(total-done)+' 张原画没能加载':'正在加载原画　'+done+' / '+total;
   retry.hidden=!again;
