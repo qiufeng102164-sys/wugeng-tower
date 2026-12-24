@@ -1,5 +1,34 @@
 'use strict';
 (()=>{
+// 原画和墙地纹理齐备后才启动，等待或重试期间不会读写进度或接收操作。
+const loading=document.createElement('section'),message=document.createElement('p');
+const track=document.createElement('progress'),retry=document.createElement('button');
+const heading=document.createElement('h1');
+heading.textContent='五更塔';
+loading.className='art-loading frame';
+loading.setAttribute('aria-label','五更塔');
+message.setAttribute('role','status');
+track.setAttribute('aria-label','原画加载进度');
+retry.textContent='重新加载';
+retry.hidden=true;
+loading.append(heading,message,track,retry);
+document.body.append(loading);
+document.body.dataset.art='loading';
+Art.ready(()=>{
+  loading.remove();
+  document.body.dataset.art='ready';
+  start();
+},(done,total,again)=>{
+  track.max=total;track.value=done;
+  message.textContent=again?'还有 '+(total-done)+' 张原画没能加载':'正在加载原画　'+done+' / '+total;
+  retry.hidden=!again;
+  retry.onclick=again?()=>{
+    retry.hidden=true;
+    message.textContent='正在重新加载原画…';
+    again();
+  }:null;
+});
+function start(){
 const {D,raw,area,xy,floor,chapter,tile,price,fight,critical,path,session,people,quests,ready,has,complete}=Tower;
 const {items,locks,enemies,gear,sets,bounties}=D;
 const $=id=>document.getElementById(id);
@@ -106,15 +135,8 @@ const cells=Array.from({length:area},(_,i)=>{
 });
 const feedback=TowerFX.create({grid,cells,sound,reduced,effect});
 const clearEffects=feedback.clear;
-// 地图底图每张 1056 × 1056，只画刚进入的一层。纹理到齐后替换首次绘制的底图。
+// 从第一帧开始就使用原画纹理。
 let ground;
-Art.ready(()=>{
-  if(activeFloor>=0){
-    const textured=Scene.ground(activeFloor);
-    ground.replaceWith(textured);
-    ground=textured;
-  }
-});
 function chips(t,s=state()){
   const {hp,atk,def}=Tower.enemy(s,t);
   return '<div class="stat-chips"><span>体 <b>'+hp+'</b></span><span>攻 <b>'+atk+
@@ -782,4 +804,5 @@ status(resume.error===Archive.unavailable?resume.error:'',resume.game?'✓ 已�
 refresh();
 if(resume.crossed){introduceShore();save();}
 else if(!resume.game)tell(state().journal);
+}
 })();

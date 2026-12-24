@@ -1,452 +1,13 @@
 'use strict';
-// 像素原画。每个非空色块占一格，统一描边，透明色为点。
 globalThis.Art=(()=>{
-const colors={
-  k:'#090d20',o:'#302239',b:'#223660',B:'#34558a',c:'#5599c2',C:'#95e8ef',
-  t:'#16636e',T:'#1dbda9',m:'#90ffdd',s:'#607193',S:'#9aafc8',w:'#e3e6d6',W:'#fffde9',
-  u:'#4a2c68',U:'#8756ab',v:'#bb8be0',V:'#eacfff',r:'#801f39',R:'#d33339',e:'#ff6453',
-  h:'#6b3528',H:'#9d5430',a:'#d27c31',A:'#ffb53f',y:'#ffdd71',Y:'#fff3ae',p:'#ffb08a',
-  d:'#38345d',l:'#426579',L:'#70a69c',g:'#88b64c',G:'#def273'
-};
-const drawings={
-人:`
-........aa............
-.......ayyH...........
-......ayYyaH..........
-....aAyAyaAaH.........
-..aAyAyAAaAaaHH.......
-.HAAyaaaHHHHHhhH......
-hhhHHHHhhhhhhhhhh.....
-...kkkHHppHppk........
-....kkppkppkpH........
-.....kkpppppa.........
-..eR..rrReeRRr..Ha....
-ReeRReeRrrRrrb..H.H...
-rr..rrBcBBrrBbHpH.H...
-.....BcbBBcbbBbh.AAa..
-....bBBbsyaHbb..ReyAR.
-....bBcbbHbbbB..RAYAe.
-...bBcbbbHbbbBb.RAyAR.
-...bBbbbkkbbbbb..HaH..
-....kkkb..bkkk....R...
-...hHHhh..hhHHh...a...`,
-纸:`
-......Www......
-.....WYYyw.....
-.....WyeAw.....
-......RrR......
-...wwWWWWWww...
-..wWYYWYYWYws..
-..wWkkWWWkkws..
-..wWeWWkWWeYs..
-...wwWRRRWws...
-......yRy......
-....WWwywWw....
-..WWWWRAYWWWw..
-wWWWwWRyRWwWWWw
-wWws.WwRww.sWWw
-ws..wWWRWWw..ss
-...wWWwRwWws...
-....whh.hhws...`,
-猫:`
-...uu.......uu...
-..uUvuuuuuuuvUu..
-..uUVvvUUUvvVUu..
-.uVwwwVvuvVwwwVu.
-.uWyAyWVuVWyAyWu.
-.uWAkkYvuvYkkAWu.
-.uWykkYvuvYkkyWu.
-.uVwYYwAaAwYYwVu.
-..uVwwVHAHVwwVu..
-.uUuvVVVaVVVvuUu.
-uUvUuVwwwwwVuUvUu
-uUuUuWVwVwVWuUuUu
-duvUuwwVwVwwuUvud
-.uuUuVwwVwwVuUuu.
-..uuuuvVVVvuuuu..
-....uUuuuuuUu....
-....AaA...AaA....`,
-灯:`
-.......a........
-......HAH.......
-.....hAyah......
-....hHHHHHh.....
-...RRRReRRRR....
-..ReReeeReeRr...
-.RAReAAeeAeRer..
-.ReAkkAAkkAeRr..
-.RekyykkyykeRr..
-.ReekAeeAkeRRr..
-.RReeekkeeRRrr..
-..rRekYYkeRrr...
-...rrRRRRRrr....
-....hHaHaHh.....
-......RyR.......
-.....eR.Rr......
-.....R..r.......`,
-石:`
-....LSS....SSL....
-..SLSLllSSllSLSL..
-.SLlSSSLSSlSSSlLS.
-.SlSwwSwSSSwSwSlS.
-..lllkLSSLSSLlll..
-.SLilkkkllkkklilS.
-.SllkAAkllkAAkllS.
-..llLllSwSlllLll..
-..llSwwLllLwwSll..
-...llWSkkkkSWll...
-....llwSwwSwll....
-...SLllLSSLLllLS..
-..SlSlLlyAllLlSlS.
-..LSllLlhHllLllSL.
-..SwwSSllllSSwwSL.
-.SSSSlllSSlllSSSS.
-llllllllllllllllll`.replaceAll('i','l'),
-将:`
-.........eRReR.....
-........eRR..rR....
-.......eRr....r....
-........aH......W..
-....a..AyAa..a..W..
-....AyHHaaHHya..w..
-....aAyAAAAyAa..w..
-....HhAyYYyAHh..S..
-...HRAabbbbaARH.S..
-...hRabAkkAbARh.S..
-....HhkppppkhH..S..
-.....hhrRRrhh..aya.
-..AYyAHhRRhAyYAHH..
-..aAaaabyybaaaaHH..
-..hRRhbAyAbhRRHpH..
-...HpbbbybbbpH..H..
-....hAAbbbAAh......
-....Rrahhharr......
-...RRhHh.hHhrR.....`,
-常:`
-........wwww.......
-.......wWWWWs......
-.......wWkkWs......
-.......wWwWWs......
-.......wWkkWs......
-.......wWWWWs......
-.......wWkkWs......
-......wwWWWWws.....
-....wWWWWWWWWWws...
-.....kwwWWWWswk....
-.....kwkkwwkkwk....
-..W..kwwWWWWwwk....
-.wWw.kkwwrrwskk....
-.WWWwkkkwRRskkk....
-..SwWWkwwRRewkws...
-..h.swWWsRRwwWWws..
-..h..swWwrrswWWwws.
-..pwwWWwsSSswWsWWWs
-..hwswwWwkkwwWws.ww
-..h..wWWsSSswWWws.s
-..h.wWWwsWWwsWWws..
-...swsWswwWWswws...`,
-攻:`
-......W.......
-.....WYp......
-....WYeep.....
-...WYeeeeR....
-..WYeeReeRR...
-.WYeeRRReRRr..
-WWeeRRRRReRRr.
-.eRRReRRReRr..
-..eRReRReRr...
-...rReRReR....
-....rReRR.....
-.....rRR......
-......r.......`,
-防:`
-....mWWWm....
-..mWWmmmmmT..
-.mWmTTTTTmTT.
-.WmTttttTTmT.
-mWmt.....tTmT
-WmTt.....tTmT
-mTtt.....tTTT
-mTt......tTTt
-.TTt....tTmT.
-.TTTttttTmTt.
-..tTTTmmmTt..
-....ttTTt....`,
-姜:`
-....S...w......
-...S...w.......
-....w...w......
-...............
-..wwwwwwwwwww..
-.wWyaAAAyAAAww.
-wWYyyyyyyyyyyww
-.SwwWWWWWWWWWs.
-..BSScccccccB..
-...sBcccBcBs...
-....sBBBBBs....
-.....wwwww.....`,
-参:`
-.......g.G.....
-.....G.gg......
-......HH.......
-.....ayay......
-......PPp......
-.....pWWpp.....
-.....pYYyp.....
-....pYAAyap....
-...pYAeeRAap...
-..pYeReyRRAap..
-..pAeRyyyRRAp..
-..paRRRyRRRap..
-...aRrrrrrra...
-....yaaAAay....`.replaceAll('P','W'),
-铜:`
-.........yyyy...
-........yYAAya..
-.......yYAaaAah.
-.......yAa..aAh.
-.......yAh..aAh.
-.......AyaaaAAh.
-......AYAAAAah..
-.....AYAhhaa....
-....AYAh........
-...AYAh.........
-..AYAAAh........
-.AYAhaAh........
-yYAAh.h.........
-.AaAAh..........
-..haH...........`,
-剑:`
-.............YH.
-............YAH.
-...........YAAH.
-..........YAaH..
-.........YAaH...
-........YAaH....
-.......YAaH.....
-..a...YAaH......
-..AA.YAaH.......
-...AyAaH........
-....AYAa........
-...HH.AAA.......
-..rR....a.......
-.rR.............
-Ay..............
-a...............`,
-甲:`
-...aHa....aHa...
-..ayAHh..hHAya..
-.ayAyaHHHHaAyAa.
-.AyaAAayaaAAayA.
-.HAYayAyaAyayAH.
-..aAyaayaaayAa..
-..yHaAyAyaAaHy..
-..aHayAyaaAaHa..
-..hHHHHyyHHHHh..
-..yAaayAyaaaAy..
-.ayAyaayaaayAya.
-.AaAAayAAyaAAaA.
-.hHaAHHHHHHAaHh.`,
-符:`
-...yYYYYYYY.
-...yARRRyyA.
-..yYyARAAyA.
-..yYAeRyyyA.
-..yYyRReyA..
-..yYARyyyA..
-.yYYRRReyA..
-.yYYyeRyA...
-.yYAeRRyA...
-.yYyRyRyA...
-yYyRyyReA...
-yYyyyyyA....
-yYAAAAAA....`,
-钱:`
-....yyyyy....
-..yyYYYYyAa..
-.yYyAAAAAyAa.
-.yAyAAAAAyAa.
-yYAAhhhhAAaah
-yYAAh...yAaah
-yYAAh...yAaah
-yYAAh...yAaah
-yAAayyyyyAaah
-.aAAaaaaaAAh.
-.aAAAAAAAAah.
-..haaaaaaah..
-....hhhhh....`,
-心:`
-..eee....eee..
-.eWppe..eeReR.
-eWWppeeeeeeRRr
-eWpeeeeeeeRRRr
-epeeeeeeeRRRRr
-eeeeeeeeRRRRRr
-.eeeeeeeRRRRr.
-..eeeeeRRRRr..
-...eeeRRRRr...
-....eRRRRr....
-.....RRRr.....
-......rr......`,
-盾:`
-.....yAy.....
-..yyyWWWyyy..
-yyWWcccccWWyy
-yWcBCCCCCcBWa
-yWcBBCCCccBWa
-AWcBBBCcccBWa
-AWcBBBBcccBWa
-aWcBBBBBccBWa
-.aWcBBBBcBWa.
-.aWWcBBBcWWa.
-..aWWcBcWWa..
-...aWWcWWa...
-....aWWWa....
-.....aaa.....`,
-书:`
-..www......www..
-.yYYYywwwwyYYYy.
-ayWWWWyaayWWWWya
-ayWHHHyaayHHHWya
-ayWWWWyaayWWWWya
-ayWHHHyaayHHHWya
-ayWWWWyaayWWWWya
-ayWHHHyaayHHHWya
-ayWWWWyaayWWWWya
-ayYYYYyaayYYYYya
-aHHHHHyaayHHHHHa
-hhhhhhhaahhhhhhh`,
-塔:`
-.........y.........
-........Aya........
-.......AYYAa.......
-....aAyYAAAYyAa....
-.aAYAAAAAyaAAAAAYAa
-....hhAAhhhaahh....
-......AyAyAyA......
-....aaAyyyyyAaa....
-..aAyYAAAAAAAYyAa..
-.AAAAaaAyaAaaAAAAA.
-....hHhHHHHHhHh....
-.....yAyAyAyAy.....
-....AyAyyyyyAyA....
-.aAyYAAAAAAAAAYyAa.
-AAAAaaAAAyAAAaaAAAA
-...hHhHHHHHHHhHh...
-....yAyAyAyAyAy....
-....yAyAAhAAyAy....
-..aAAaaAHhHAaaAAa..
-.aAAaaAAaaaAAaaAAa.`
-};
-drawings.暖=`
-......h......
-......h......
-...hyyyyyh...
-..RRaaaRRRr..
-.RRaAAAAaRRr.
-.RaAAyyAAaRr.
-.RaAyyyyAaRr.
-.RaAAyyAAaRr.
-.RRaAAAAaRRr.
-..RRaaaRRRr..
-...hyyyyyh...
-......A......
-.....RRr.....
-.....RRr.....`;
-drawings.银=drawings.铜.replace(/[hyaAY]/g,c=>({h:'B',y:'C',a:'s',A:'S',Y:'W'})[c]);
-drawings.刃=drawings.剑.replace(/[HaAY]/g,c=>({H:'b',a:'c',A:'S',Y:'W'})[c]);
 function canvas(w,h=w){
   const el=document.createElement('canvas'); el.width=w; el.height=h; return el;
-}
-function painter(ctx){
-  return (x,y,w,h,c)=>{ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h));};
-}
-const sprites={};
-for(const [key,art] of Object.entries(drawings)){
-  const rows=art.trim().split('\n'), w=Math.max(...rows.map(r=>r.length))+2;
-  const el=canvas(w,rows.length+2), put=painter(el.getContext('2d'));
-  for(const outline of [true,false])rows.forEach((row,y)=>[...row].forEach((c,x)=>{
-    if(c==='.')return;
-    if(outline)put(x,y,3,3,colors.k);
-    else put(x+1,y+1,1,1,colors[c]);
-  }));
-  sprites[key]=el;
 }
 function glow(c,x,y,r,color){
   const g=c.createRadialGradient(x,y,0,x,y,r);
   g.addColorStop(0,color);g.addColorStop(1,'transparent');
   c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r);
 }
-function stamp(c,key,x,y,w,h=w){
-  const pic=sprites[key], scale=Math.min(w/pic.width,h/pic.height);
-  c.imageSmoothingEnabled=false;
-  const width=Math.round(pic.width*scale),height=Math.round(pic.height*scale);
-  c.drawImage(pic,Math.round(x+(w-width)/2),Math.round(y+(h-height)/2),width,height);
-}
-// 机关与街坊灯盏也有本地兜底，墙砖是否就绪不影响棋子。
-function roof(c,x,y,w,lit){
-  const put=painter(c),h=w*.28;
-  for(let i=-w;i<=w;i++){
-    const t=Math.abs(i)/w, n=h*(1-(1-t)**3-.25*t**8);
-    put(x+i,y-h+n,1,h-n+3,'#081024');
-    put(x+i,y-h+n,1,1,lit?'#52728d':'#223452');
-    if(i%4===0)put(x+i,y-h+n+1,1,h-n+1,'#182540');
-  }
-  put(x-w,y+2,w*2,1,lit?'#344968':'#1c2c48');
-  put(x-w*.77,y+4,w*1.54,2,'#090d20');
-}
-function structure(t){
-  const el=canvas(24), c=el.getContext('2d'),p=painter(c);
-  if('上下'.includes(t)){
-    p(1,1,22,22,'#080f22');p(2,2,20,20,'#273954');
-    for(let i=0;i<5;i++){
-      const y=t==='上'?3+i*4:19-i*4;
-      p(6-i,y,12+i*2,3,'#536884');p(6-i,y,12+i*2,1,'#a6bdd1');
-    }
-    p(9,7,6,10,'#19182f');
-    for(let i=0;i<6;i++){
-      const y=t==='上'?5+i:17-i;
-      p(11-i,y,2+i*2,2,'#15112b');
-    }
-    p(11,8,2,8,'#ffdf6e');
-    for(let i=0;i<5;i++)p(11-i,t==='上'?5+i:17-i,2+i*2,1,'#ffeb90');
-  }
-  if('木铁'.includes(t)){
-    const wood=t==='木';
-    p(0,1,24,22,'#0e1223');p(1,2,22,20,wood?'#633329':'#374962');
-    for(let i=2;i<22;i+=5){
-      p(i,3,4,19,wood?'#ad5432':'#708eaa');p(i,3,1,18,wood?'#df8c48':'#accce3');
-    }
-    for(const y of [2,5,17,20]){
-      p(1,y,22,2,wood?'#57232b':'#283454');p(1,y,22,1,wood?'#ca7a3c':'#73a8cc');
-      for(const x of [3,8,15,20])p(x,y,1,1,wood?'#ffdf82':'#e3ffff');
-    }
-    p(11,3,2,19,'#221527');
-    for(let i=-5;i<=5;i++){
-      const k=5-Math.abs(i);p(11-k,i+11,2*k+2,1,wood?'#6f3226':'#263054');
-      if(k>0)p(12-k,i+11,2*k,1,wood?'#ffca54':'#b4f3ff');
-    }
-    p(10,9,4,3,'#251932');p(11,12,2,3,'#251932');
-  }
-  if(t==='庙'){
-    p(4,10,16,12,'#702435');p(7,10,10,12,'#311427');p(9,12,6,9,'#fabb4a');p(10,12,4,4,'#ffe6a3');
-    roof(c,12,8,11,true);p(1,9,22,1,'#ffac35');p(11,2,2,4,'#fbb333');
-    for(const x of [3,18]){p(x,11,3,6,'#e94b2a');p(x+1,12,1,4,'#ffca59');}
-    p(3,21,18,2,'#e39b40');
-  }
-  if(t==='鼓'){
-    p(4,18,3,6,'#93502d');p(17,18,3,6,'#93502d');p(3,20,18,2,'#f2a040');
-    for(let i=-9;i<=9;i++){
-      const w=Math.round(Math.sqrt(86-i*i));p(11-w,10+i,w*2+1,1,'#8a2823');
-      if(w>3)p(13-w,10+i,w*2-3,1,'#f7ae49');
-      if(Math.abs(i)<7)p(14-w,10+i,w*2-5,1,'#ffecad');
-    }
-    p(9,8,5,5,'#d64c24');
-  }
-  sprites[t]=el;
-}
-for(const t of '上下木铁庙鼓')structure(t);
-
 const files={
   人:'assets/sprites/hero.png', 纸:'assets/sprites/paper.png', 猫:'assets/sprites/owl.png',
   灯:'assets/sprites/lantern.png', 石:'assets/sprites/stone.png', 将:'assets/sprites/general.png',
@@ -461,6 +22,7 @@ const files={
 };
 // 网页版只请求随包发出的原图，离线版仍可自动发现后来补入的 PNG。
 const bundled=new Set(Object.values(files));
+const sprites=Object.fromEntries(Object.keys(files).map(k=>[k,true]));
 // 样板新物件只在对应 PNG 缺失或尚未解码时合成，不写回素材。
 const additions={梆:'clapper',闸:'water_gate',水:'key_water',鬼:'drowned',船:'boatman',
   渔:'fishwife',碑:'stele',牌:'watch_token',油:'lamp_oil'};
@@ -721,57 +283,90 @@ for(const [k,[file]] of Object.entries(substitutes)){
 const textureFiles={
   wall:'assets/tile-wall.png', wallTop:'assets/tile-wall-top.png', floor:'assets/tile-floor.png'
 };
+// 原图按路径共用。初始棋盘只用准备好的原画，选配图仍可在离线目录补入。
+const cache=new Map();
 function preload(paths,allowed){
   const images={};
   for(const [key,src] of Object.entries(paths)){
     if(allowed&&!allowed.has(src))continue;
-    const img=new Image();
-    img.src=src;
-    images[key]=img;
+    if(!cache.has(src)){
+      const img=new Image();
+      img.src=src;
+      cache.set(src,img);
+    }
+    images[key]=cache.get(src);
   }
   return images;
 }
 const hosted=/^https?:$/.test(window.location?.protocol);
-const textures=preload(textureFiles), images=preload(files,hosted?bundled:null);
-const groundReady=Promise.all(Object.values(textures).map(img=>new Promise(resolve=>{
-  if(img.complete)resolve();
-  else img.onload=img.onerror=()=>resolve();
-})));
-function ready(fn){return groundReady.then(()=>fn());}
-function pixel(key,cls){
-  if(errandArt[key])return pixel(errandArt[key],cls);
+const textures=preload(textureFiles),images=preload(files,hosted?bundled:null);
+const originals=[...bundled,...Object.values(textureFiles)];
+function ready(start,progress){
+  const pending=new Set(originals);
+  const failed=new Set();
+  let stall,attempt=0;
+  function update(){
+    clearTimeout(stall);
+    const done=originals.length-pending.size-failed.size;
+    if(done===originals.length){start();return;}
+    progress(done,originals.length,pending.size?null:retry);
+    // 连续十秒没有进度时允许手动重试，原请求若随后成功仍可直接入塔。
+    if(pending.size)stall=setTimeout(()=>progress(done,originals.length,retry),10000);
+  }
+  function watch(src){
+    const img=cache.get(src);
+    function finish(){
+      img.onload=img.onerror=null;
+      if(!pending.delete(src))return;
+      if(!img.naturalWidth)failed.add(src);
+      update();
+    }
+    if(img.complete)finish();
+    else img.onload=img.onerror=finish;
+  }
+  function retry(){
+    clearTimeout(stall);
+    attempt++;
+    for(const src of failed)pending.add(src);
+    failed.clear();
+    for(const src of [...pending]){
+      const img=cache.get(src);
+      img.onload=img.onerror=null;
+      img.src=hosted?src+'?retry='+attempt:src;
+      watch(src);
+    }
+    if(pending.size)update();
+  }
+  for(const src of originals)watch(src);
+  if(pending.size)update();
+}
+function composed(key,cls){
+  if(errandArt[key])return spriteNode(errandArt[key],cls);
   if(painted.has(key))return temporary(key,cls);
   if(substitutes[key])return spriteNode(substitutes[key][1],cls+' substitute');
   if(additions[key]||key==='路'||key==='渡')return temporary(key,cls);
-  const el=canvas(96);
-  stamp(el.getContext('2d'),sprites[key]?key:'塔',0,0,96);
-  el.className=cls+' pixel-fallback';
-  el.setAttribute('aria-hidden','true');
-  return el;
+  return spriteNode('塔',cls);
 }
 function spriteNode(key,cls){
-  const source=images[key];
-  if(!source || (source.complete&&!source.naturalWidth))return pixel(key,cls);
+  const source=images[key],original=bundled.has(files[key]);
+  if(!source||(!original&&source.complete&&!source.naturalWidth))return composed(key,cls);
   const img=new Image();
   img.className=cls;
   img.alt='';
   img.draggable=false;
   img.setAttribute('aria-hidden','true');
-  let placeholder;
-  img.onload=()=>{placeholder?.remove();img.hidden=false;};
   img.onerror=()=>{
-    if(placeholder)img.remove();
-    else img.replaceWith(pixel(key,cls));
-  };
-  img.src=files[key];
-  // 保持同步返回 img。首次慢加载时，先用同一格、同一尺寸的像素画占位。
-  if(!img.complete)queueMicrotask(()=>{
-    if(!img.complete&&img.parentNode){
-      placeholder=pixel(key,cls);
-      img.hidden=true;
-      img.before(placeholder);
+    if(!original){img.replaceWith(composed(key,cls));return;}
+    // 新节点重取失败时沿用已经加载到内存的原图。
+    if(source.naturalWidth){
+      const copy=canvas(source.naturalWidth,source.naturalHeight);
+      copy.className=cls;
+      copy.setAttribute('aria-hidden','true');
+      copy.getContext('2d').drawImage(source,0,0);
+      img.replaceWith(copy);
     }
-  });
+  };
+  img.src=source.currentSrc||files[key];
   return img;
 }
 function icon(key){return spriteNode(key,'art-icon');}
@@ -829,5 +424,5 @@ function enemySprite(key,p=0){
 function rng(seed){
   return ()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296);
 }
-return {canvas,painter,stamp,glow,icon,rng,sprites,files:images,textures,ready,sprite,enemySprite,spriteNode};
+return {canvas,glow,icon,rng,sprites,files:images,textures,ready,sprite,enemySprite,spriteNode};
 })();
