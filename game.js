@@ -364,7 +364,7 @@ function refresh(viaStair=false){
   if(s.won)finish();
 }
 function stop(){clearTimeout(timer);timer=undefined;clearPath();}
-function run(cmd,walkDelay){
+function run(cmd){
   clearPath();
   const old=state(),t=typeof cmd==='number'?tile(old,cmd):null,r=game.play(cmd);
   if(r.bell){chooseEnding();return false;}
@@ -375,7 +375,7 @@ function run(cmd,walkDelay){
   if(r.state){
     save(old,cmd);
     tell(r.state.journal.slice(old.journal.length).filter(id=>id!=='post鬼'));
-    feedback.depart(old.p,r.state.p,walkDelay);
+    feedback.depart(old.p,r.state.p);
     refresh(cmd in Tower.stairs||cmd==='continue');
     teach(r.state.tips.slice(old.tips.length));
   }
@@ -403,7 +403,7 @@ function run(cmd,walkDelay){
   else if(t==='暗')notice('书','发现暗道','墙裂开了，走进去看看。');
   else if(t==='亭'&&!s.accepted.includes(5))notice(t,titles[t],targetInfo(s,cmd));
   else if(Tower.targets[cmd]&&t!=='．')notice(t,t==='亭'?'已在更亭报更':nameOf(t),taskCount(s,Tower.targets[cmd]));
-  else if(typeof cmd==='string'&&cmd.startsWith('jump:'))notice('塔','已传送至'+D.floors[activeFloor],'落在走过的楼梯上。');
+  else if(typeof cmd==='string'&&cmd.startsWith('jump:'))notice('塔','已传送至'+floorName(activeFloor)+' · '+D.floors[activeFloor],'可以继续探索了。');
   else if(t==='丹')notice('丹','收好回春丹','小结里可以服用，回 3000 体力。只此一丸，也可以留给小满。');
   else if(cmd==='usePill')notice('丹','服下回春丹','体力 +3000。怀里只剩包药的纸了。');
   else if(Object.hasOwn(D.shop.goods,cmd))notice(icons[cmd],Tower.storeAt(old)===D.shrine?'功德箱祈愿':'土地庙祈愿',names[cmd]+' +'+Tower.storeAt(old).goods[cmd]+'，花费 '+price(old)+' 铜钱。');
@@ -449,17 +449,15 @@ function travel(p){
     else notice('塔','前路受阻','自动行走不会替你战斗、开门或上下楼。',true);
     return;
   }
-  let walkDelay=0;
   function walkNext(){
     timer=undefined;
     if(!route.length||dialog.open)return;
-    const moved=run(route.shift(),walkDelay);
+    const moved=run(route.shift());
     // 途中拾取仍会出卡片。保留玩家刚点的目标说明，直到办完或改走别处。
     if(moved&&task&&targetInfo(state(),p))notice(t,nameOf(t,p),targetInfo(state(),p));
     if(moved&&route.length){
       markRoute(route);
-      walkDelay=feedback.stepMs();
-      timer=setTimeout(walkNext,walkDelay);
+      timer=setTimeout(walkNext,feedback.stepMs());
     }
   }
   walkNext();
@@ -483,14 +481,22 @@ function pointed(e){
   const box=e.target.closest('.cell');
   return box ? activeFloor*area+Number(box.dataset.i) : -1;
 }
-grid.addEventListener('click',e=>{
-  const p=pointed(e);
+function chooseCell(p){
   if(p<0)return;
   dismissLootSummary();
   stop();
 
   if(enemies[tile(state(),p)])combat(p);
   else travel(p);
+}
+grid.addEventListener('click',e=>chooseCell(pointed(e)));
+// 换层或滚动后，浏览器偶尔只命中外框。只在格子范围内按位置补一次点击。
+document.addEventListener('click',e=>{
+  if(e.target!==grid.parentElement&&e.target!==grid)return;
+  const r=grid.getBoundingClientRect();
+  const x=Math.floor((e.clientX-r.left)*Tower.size/r.width);
+  const y=Math.floor((e.clientY-r.top)*Tower.size/r.height);
+  if(x>=0&&x<Tower.size&&y>=0&&y<Tower.size)chooseCell(Tower.index(activeFloor,x,y));
 });
 grid.addEventListener('pointermove',e=>{
   if(e.pointerType!=='mouse'||timer!==undefined)return;
@@ -643,7 +649,7 @@ function roster(ch=chapter(activeFloor)){
 $('roster').onclick=()=>roster();
 $('help').onclick=()=>{
   const steps=[
-    ['人','走一格','点格子，或按方向键、WASD。点脚下楼梯可折返，传送只到走过的楼梯。'],
+    ['人','走一格','点格子，或按方向键、WASD。点脚下楼梯可折返，点传送可直达去过的楼层。'],
     ['纸','先看脚下','数字是要掉的体力。红字致死，× 打不动。点怪看临界点和掉落，按方向键撞怪就打。'],
     ['攻','先捡再打','朱砂加攻，青玉加防。看战损变小，再决定先打谁。铜钥匙开木门，银钥匙开铁门。'],
     ['巡','捡齐战利品','「包」和首领会掉装备。打完走过去逐件捡，效果叠加。点图鉴看套装，撞裂墙找剪影。'],
@@ -676,11 +682,38 @@ function summary(boss=false){
 }
 $('summary').onclick=()=>summary();
 $('jump').onclick=()=>{
-  const s=state();
-  const list=s.visited.filter(i=>floor(i)!==floor(s.p)).sort((a,b)=>a-b);
-  modal('jump','楼层传送','<p>'+(list.length?'只传送到亲自走过的楼梯。':'先走一次楼梯，就能传送回来。')+'</p>'+
-    list.map(p=>'<button class="choice" data-jump="'+p+'"><i data-pic="'+raw[p]+'"></i>第 '+(floor(p)+1)+' 层 · '+D.floors[floor(p)]+'<span>'+({渡:'渡船',路:'竹林小路'}[raw[p]]||raw[p]+'楼梯')+'</span></button>').join(''));
-  panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{dialog.close();run('jump:'+b.dataset.jump);});
+  const s=state(),here=floor(s.p),destinations=new Map();
+  // 同层只保留一个落点。优先按来向抵达，未走过的出口始终不能用。
+  for(const p of s.visited){
+    const f=floor(p);
+    if(f===here||!(p in Tower.stairs))continue;
+    if(!destinations.has(f)||(f>here)===(raw[p]==='下'))destinations.set(f,p);
+  }
+  const size=24,total=D.floors.length;
+  function show(page){
+    const start=page*size;
+    const ranges=total<=size?'':'<div class="floor-ranges" role="group" aria-label="楼层区间">'+
+      Array.from({length:Math.ceil(total/size)},(_,i)=>'<button data-range="'+i+'" aria-pressed="'+(i===page)+'">'+
+        (i*size+1)+'–'+Math.min(total,(i+1)*size)+'</button>').join('')+'</div>';
+    const tiles=D.floors.slice(start,start+size).map((name,i)=>{
+      const f=start+i,hereNow=f===here,open=destinations.has(f);
+      const action=hereNow?'disabled aria-current="location"':open?'data-jump="'+destinations.get(f)+'"':'disabled';
+      return '<button class="floor-tile" '+action+' aria-label="第 '+(f+1)+' 层 '+
+        (hereNow?name+' 当前位置':open?name:'未到达')+'"><b>'+String(f+1).padStart(2,'0')+'</b>'+
+        (hereNow||open?'<span>'+name+'</span>':'<i class="floor-lock" aria-hidden="true"></i>')+'</button>';
+    }).join('');
+    modal('jump','楼层传送',
+      '<div class="floor-overview"><span><i data-pic="塔"></i>当前　'+(here+1)+' 层 · '+D.floors[here]+'</span>'+
+      '<span>已到 '+(destinations.size+1)+' / '+total+' 层</span></div>'+ranges+
+      '<div class="floor-grid">'+tiles+'</div>'+
+      (destinations.size?'':'<p class="floor-hint">到达第二层后，就能点选楼层返回。</p>'));
+    panel.querySelectorAll('[data-range]').forEach(b=>b.onclick=()=>{
+      const next=Number(b.dataset.range);
+      if(next!==page){show(next);panel.querySelector('[aria-pressed="true"]').focus();}
+    });
+    panel.querySelectorAll('[data-jump]').forEach(b=>b.onclick=()=>{dialog.close();run('jump:'+b.dataset.jump);});
+  }
+  show(Math.floor(here/size));
 };
 function dateText(time){
   const d=new Date(time),two=x=>String(x).padStart(2,'0');

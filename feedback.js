@@ -50,6 +50,24 @@ globalThis.TowerFX=(()=>{
       document.body.dataset.motion=simple()?'simple':'full';
     }
     reduced.addEventListener('change',motion);motion();
+    // 按下由按钮自身反馈。松手后在当前顶层画金芒，弹窗切换时也不会被遮掉。
+    document.addEventListener('click',e=>{
+      const btn=e.target?.closest?.('button:enabled');
+      if(!btn)return;
+      const rect=btn.getBoundingClientRect();
+      if(!rect.width||!rect.height)return;
+      const x=e.detail?e.clientX:rect.left+rect.width/2,y=e.detail?e.clientY:rect.top+rect.height/2;
+      requestAnimationFrame(()=>{
+        const burst=node('tap-burst'),dialog=$('dialog');
+        burst.style.left=x+'px';burst.style.top=y+'px';
+        (dialog.open?dialog:document.body).append(burst);
+        transient(burst,[
+          {transform:'scale(.35)',opacity:.95},
+          {transform:'scale(.92)',opacity:1,offset:.26},
+          {transform:'scale(1.25)',opacity:0}
+        ],simple()?115:265);
+      });
+    },true);
     function cell(p){return cells[p%area];}
     // 同一副身架在格子间复用。手、脚、灯的轴心由原图确定，脚下影子不随抬脚离地。
     const traveler=node('traveler'),body=node('hero-piece'),shade=node('entity-shadow'),face=node('watch-facing');
@@ -64,8 +82,8 @@ globalThis.TowerFX=(()=>{
     traveler.append(node('player-aura'),shade,body);
     const gait=new Set();
     let offset=[0,0],foot=1;
-    const quickStep=90;
-    const stepMs=()=>simple()?quickStep:window.innerWidth<=780?160:125;
+    // 逐格结算与迈步共用节拍，连续跑动不在格心停顿。
+    const stepMs=()=>90;
     function pose(el,frames,ms,cleanup,delay=0){
       const cancel=animate(el,frames,ms,delay,()=>{gait.delete(cancel);cleanup?.();});
       gait.add(cancel);
@@ -75,10 +93,8 @@ globalThis.TowerFX=(()=>{
       const cancel=transient(el,frames,ms,delay,()=>gait.delete(cancel));
       gait.add(cancel);
     }
-    function depart(from,p,walkDelay){
+    function depart(from,p){
       if(from===p)return;
-      // 连捡宽限以原来的步速为准，只扣除已经走完的自动步额外耗时。
-      if(walkDelay)lastPick+=walkDelay-quickStep;
       offset=[0,0];
       // 连点改道时从正在显示的位置接上，不能先跳到上一格的终点。
       if(gait.size&&around[from].includes(p)){
